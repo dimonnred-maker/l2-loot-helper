@@ -1,2 +1,15 @@
-# l2-loot-helper
-L2 Loot Helper — Drop, Spoil, Item Search and Auto Updates for L2W.io
+# L2 Loot Helper
+
+Справочник Drop/Spoil для L2W.io. Версия 0.9.0: автообновление через Tampermonkey.
+
+## Установка
+
+1. Установите [Tampermonkey](https://www.tampermonkey.net/) для своего браузера.
+2. Отключите старую версию L2 Loot Helper, если она установлена.
+3. [Установите скрипт](https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js) и подтвердите установку в Tampermonkey.
+4. Обновите страницу игры https://l2w.io/play/.
+5. Включите проверку обновлений в настройках Tampermonkey. Новые версии будут устанавливаться согласно настройкам расширения. После установки обновления перезагрузите страницу игры.
+
+Окно можно открыть кнопкой LH или Alt+Shift+L. Доступны поиск предметов, Drop/Spoil, фильтры и локации.
+
+Компас пока не реализован. Проверка автообновления в браузере ещё предстоит.
