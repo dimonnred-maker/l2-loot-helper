@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.3
+// @version      0.9.4
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,6 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
+const VERSION='0.9.4';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -261,7 +262,7 @@ p.innerHTML=`
 </style>
 
 <div id="lhhead">
-    <b>L2 Loot Helper v0.9.1</b>
+    <b>L2 Loot Helper v${VERSION}</b>
     <div id="lhcontrols">
         <button id="lhclose" title="Закрыть">×</button>
     </div>
@@ -325,6 +326,40 @@ function category(item){
     if(/material|resource/i.test(k)||/^(charcoal|suede|coal|iron ore|animal bone|animal skin|mold |steel|varnish|thread|leather|adamantite nugget)/i.test(n))return 'resource';
     return 'other';
 }
+const partGrades=new Map();
+const gradeColors={D:'#b8b8b8',C:'#80d99b',B:'#79a8ed',A:'#d88be7',S:'#e9bd57','?':'#999999'};
+function readGrade(i){
+    for(const v of [i?.grade,i?.g,i?.crystalGrade,i?.crystalType]){
+        const match=String(v??'').trim().match(/^([DCBAS])(?:[\s_-]*grade)?$/i);
+        if(match)return match[1].toUpperCase();
+    }
+    return '?';
+}
+function indexPartGrades(){
+    const gear=[...items.values()].filter(i=>category(i)==='gear')
+        .map(i=>({n:normalize(i.n),g:readGrade(i)}))
+        .sort((a,b)=>b.n.length-a.n.length);
+    for(const i of items.values()){
+        if(category(i)!=='parts')continue;
+        const n=normalize(i.n);
+        const matches=gear.filter(g=>g.n&&n.startsWith(g.n+' '));
+        const longest=matches[0]?.n.length;
+        const grades=new Set(matches.filter(g=>g.n.length===longest).map(g=>g.g));
+        partGrades.set(Number(i.id),grades.size===1?[...grades][0]:'?');
+    }
+}
+function itemLabel(el,item,fallback=''){
+    el.textContent='';
+    if(category(item)==='parts'){
+        const g=partGrades.get(Number(item.id))||'?';
+        const tag=document.createElement('span');
+        tag.textContent='['+g+'] ';
+        tag.style.cssText='font-weight:bold;color:'+gradeColors[g];
+        el.append(tag);
+    }
+    el.append(document.createTextNode(item?.n||fallback));
+}
+function zone(m){return m.z||(Number(m.nid)===29020?'Tower of Insolence':'Локация неизвестна');}
 function color(item){return categories[category(item)][1];}
 function isRaidMob(m){return !!m&&(m.b===true||Number(m.b)===1||[29001,29006,29014,29019,29020,29022,29028,29047,29065,29066,29067,29068].includes(Number(m.nid)));}
 function allowedSource(e){return !hideRaid||!isRaidMob(mobs.get(e.mobId));}
@@ -385,10 +420,14 @@ function calculate(entry){
         amountRate=RATES.sealAmount;
     }
 
+    const epic=/^(antharas|valakas|baium|queen ant|orfen|core|zaken|frintezza|sailren)$/i.test(m?.n||'');
+    const bulk=['resource','parts'].includes(category(item));
+    if(isSeal)amountRate=RATES.sealAmount;
+    const single=epic||(!isAdena&&!isSeal&&!bulk);
     return {
         chance:Math.min(100,entry.chance*chanceRate),
-        min:entry.min*amountRate,
-        max:entry.max*amountRate
+        min:single?1:entry.min*amountRate,
+        max:single?1:entry.max*amountRate
     };
 }
 
@@ -474,12 +513,12 @@ function renderTarget(){
     }
 
     name.textContent=
-        `${mob.n} · Lv ${mob.l} · ID ${mob.nid} · ${mob.z||"Локация неизвестна"}`;
+        `${mob.n} · Lv ${mob.l} · ID ${mob.nid} · ${zone(mob)}`;
 
     const type=mode==='spoil'?1:0;
 
     const entries=(byMob.get(mob.index)||[])
-        .filter(e=>e.type===type&&allowedItem(items.get(e.itemId))&&allowedSource(e));
+        .filter(e=>e.type===type&&allowedItem(items.get(e.itemId)));
 
     if(!entries.length){
         message('Нет предметов с текущими фильтрами');
@@ -502,6 +541,7 @@ function renderTarget(){
             color(item)
         );
 
+        itemLabel(row.firstElementChild.firstElementChild,item,'Item ID '+entry.itemId);
         body.append(row);
     }
 }
@@ -571,7 +611,7 @@ function renderSearch(){
         row.className='lhitem';
 
         const title=document.createElement('div');
-        title.textContent=item.n;
+        itemLabel(title,item);
         title.style.color=color(item);
 
         const sources=(byItem.get(Number(item.id))||[]).filter(allowedSource);
@@ -619,7 +659,7 @@ function renderSources(){
         return;
     }
 
-    name.textContent=item.n;
+    itemLabel(name,item);
     name.style.color=color(item);
 
     const back=document.createElement('button');
@@ -662,7 +702,7 @@ function renderSources(){
 
         const row=makeRow(
             m.n,
-            `Lv ${m.l} · ID ${m.nid} · ${m.z||"Локация неизвестна"}`,
+            `Lv ${m.l} · ID ${m.nid} · ${zone(m)}`,
             c.chance,
             amount(c.min,c.max),
             '#e8d5ad'
@@ -1173,9 +1213,10 @@ window.addEventListener('keydown',e=>{
         if(!items.size||!mobs.size||!count)
             throw Error('База пуста или изменилась её структура');
 
+        indexPartGrades();
         ready=true;
 
-        console.log('[L2 Loot Helper v0.9.1]',{
+        console.log('[L2 Loot Helper v'+VERSION+']',{
             items:items.size,
             mobs:mobs.size,
             drops:count
