@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.7
+// @version      0.9.8
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,7 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.7';
+const VERSION='0.9.8';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -327,38 +327,8 @@ function category(item){
     if(/material|resource/i.test(k)||/^(charcoal|suede|coal|iron ore|animal bone|animal skin|mold |steel|varnish|thread|leather|adamantite nugget)/i.test(n))return 'resource';
     return 'other';
 }
-const partGrades=new Map();
-const gradeColors={D:'#b8b8b8',C:'#80d99b',B:'#79a8ed',A:'#d88be7',S:'#e9bd57','?':'#999999'};
-function readGrade(i){
-    for(const v of [i?.grade,i?.g,i?.crystalGrade,i?.crystalType]){
-        const match=String(v??'').trim().match(/^([DCBAS])(?:[\s_-]*grade)?$/i);
-        if(match)return match[1].toUpperCase();
-    }
-    return '?';
-}
-function indexPartGrades(){
-    const gear=[...items.values()].filter(i=>category(i)==='gear')
-        .map(i=>({n:normalize(i.n),g:readGrade(i)}))
-        .sort((a,b)=>b.n.length-a.n.length);
-    for(const i of items.values()){
-        if(category(i)!=='parts')continue;
-        const n=normalize(i.n);
-        const matches=gear.filter(g=>g.n&&n.startsWith(g.n+' '));
-        const longest=matches[0]?.n.length;
-        const grades=new Set(matches.filter(g=>g.n.length===longest).map(g=>g.g));
-        partGrades.set(Number(i.id),grades.size===1?[...grades][0]:'?');
-    }
-}
 function itemLabel(el,item,fallback=''){
-    el.textContent='';
-    if(category(item)==='parts'){
-        const g=partGrades.get(Number(item.id))||'?';
-        const tag=document.createElement('span');
-        tag.textContent='['+g+'] ';
-        tag.style.cssText='font-weight:bold;color:'+gradeColors[g];
-        el.append(tag);
-    }
-    el.append(document.createTextNode(item?.n||fallback));
+    el.textContent=item?.n||fallback;
 }
 function zone(m){return m.z||(Number(m.nid)===29020?'Tower of Insolence':'Локация неизвестна');}
 function color(item){return categories[category(item)][1];}
@@ -1302,7 +1272,6 @@ window.addEventListener('keydown',e=>{
         if(!items.size||!mobs.size||!count)
             throw Error('База пуста или изменилась её структура');
 
-        indexPartGrades();
         ready=true;
         navMob=mobs.get(navSaved.mob)||null;
         showNav(navOn);
