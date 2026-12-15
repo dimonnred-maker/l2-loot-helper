@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.2
+// @version      0.9.3
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
