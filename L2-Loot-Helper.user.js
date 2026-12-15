@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.4
+// @version      0.9.5
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,7 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.4';
+const VERSION='0.9.5';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -650,6 +650,57 @@ function renderSearch(){
 // МОНСТРЫ, С КОТОРЫХ ПАДАЕТ ПРЕДМЕТ
 // =====================================
 
+let spawnData=null, spawnPending=null, spawnError=false, navMob=null, navOn=false;
+let navSaved={};
+try{navSaved=JSON.parse(localStorage.getItem('lh09-compass')||'{}')||{};}catch{}
+navOn=navSaved.on===true;
+const navButton=document.createElement('button');
+navButton.textContent='Компас';
+q('[data-tab="search"]').after(navButton);
+const navBox=document.createElement('div');
+navBox.style.cssText='position:fixed;top:270px;right:20px;z-index:2147483647;background:#211c16;color:#e8d5ad;border:1px solid #a58b58;border-radius:5px;padding:6px;width:145px;min-width:125px;min-height:75px;font:11px Arial;resize:both;overflow:auto;box-sizing:border-box;display:none';
+navBox.innerHTML='<div style="display:flex;justify-content:space-between;cursor:move;touch-action:none;user-select:none"><b>Компас</b><button type="button" style="cursor:pointer;background:transparent;color:inherit;border:0">×</button></div><div style="display:flex;align-items:center;gap:6px"><div style="font-size:36px;line-height:42px;width:42px;text-align:center;color:#82e69b;flex-shrink:0">↑</div><div style="overflow-wrap:anywhere"><b style="color:#82e69b"></b><div></div></div></div><div style="color:#a99b80;overflow-wrap:anywhere"></div>';
+document.body.append(navBox);
+const navHead=navBox.children[0],navArrow=navBox.children[1].children[0],navDist=navBox.children[1].children[1].children[0],navZone=navBox.children[1].children[1].children[1],navName=navBox.children[2];
+for(const k of ['left','top','width','height'])if(Number.isFinite(navSaved[k]))navBox.style[k]=navSaved[k]+'px';
+if(Number.isFinite(navSaved.left))navBox.style.right='auto';
+function saveNav(){try{const r=navBox.getBoundingClientRect();if(navOn&&r.width){navSaved.left=r.left;navSaved.top=r.top;navSaved.width=r.width;navSaved.height=r.height;}navSaved.on=navOn;navSaved.mob=navMob?.index??navSaved.mob;localStorage.setItem('lh09-compass',JSON.stringify(navSaved));}catch{}}
+function fitNav(){if(!navOn)return;const r=navBox.getBoundingClientRect();navBox.style.right='auto';navBox.style.left=Math.max(0,Math.min(innerWidth-r.width,r.left))+'px';navBox.style.top=Math.max(0,Math.min(innerHeight-r.height,r.top))+'px';}
+function showNav(v){if(!v)saveNav();navOn=v;navBox.style.display=v?'block':'none';navButton.classList.toggle('active',v);if(v){fitNav();loadSpawns();updateNav();}saveNav();}
+navButton.onclick=()=>showNav(!navOn);
+navHead.querySelector('button').onclick=()=>showNav(false);
+let navDrag=null;
+navHead.onpointerdown=e=>{if(e.target.closest('button')||e.button!==0)return;e.preventDefault();const r=navBox.getBoundingClientRect();navDrag=[e.clientX-r.left,e.clientY-r.top];navHead.setPointerCapture(e.pointerId);};
+navHead.onpointermove=e=>{if(!navDrag)return;navBox.style.right='auto';navBox.style.left=Math.max(0,Math.min(innerWidth-navBox.offsetWidth,e.clientX-navDrag[0]))+'px';navBox.style.top=Math.max(0,Math.min(innerHeight-navBox.offsetHeight,e.clientY-navDrag[1]))+'px';};
+navHead.onpointerup=navHead.onpointercancel=navHead.onlostpointercapture=()=>{navDrag=null;saveNav();};
+for(const ev of ['pointerdown','pointerup','pointermove','mousedown','mouseup','click','dblclick','wheel','contextmenu'])navBox.addEventListener(ev,e=>e.stopPropagation());
+new ResizeObserver(()=>{if(navOn)saveNav();}).observe(navBox);
+window.addEventListener('resize',fitNav);
+function loadSpawns(){
+ if(spawnData||spawnPending)return;
+ spawnError=false;
+ spawnPending=request(BASE+'/data/spawns.json').then(raw=>{spawnData=JSON.parse(raw);}).catch(()=>{spawnError=true;}).finally(()=>{spawnPending=null;if(tab==='search'&&selectedItem!==null)render();updateNav();});
+}
+function selectNav(m){navMob=m;showNav(true);updateNav();saveNav();}
+function updateNav(){
+ if(!navOn)return;
+ navName.textContent=navMob?.n||'Выбери моба в поиске лута';
+ navZone.textContent=navMob?zone(navMob):'';
+ navArrow.style.visibility='hidden';
+ if(!navMob){navDist.textContent='Нет цели';return;}
+ if(!spawnData){navDist.textContent=spawnError?'Ошибка базы':'Загрузка…';return;}
+ const points=spawnData[navMob.index];
+ if(!Array.isArray(points)||points.length<2){navDist.textContent='Нет координат';return;}
+ try{
+ const h=unsafeWindow.l2wHud.deps.host,p=h.render.player.position,c=h.render.camera,v=c.getWorldDirection(c.position.clone());
+ let best=Infinity,dx=0,dy=0;
+ for(let i=0;i+1<points.length;i+=2){const x=points[i]*50-p.x,y=points[i+1]*50-p.y,d=Math.hypot(x,y);if(d<best){best=d;dx=x;dy=y;}}
+ if(!Number.isFinite(best))throw Error('coordinates');
+ navDist.textContent=Math.round(best).toLocaleString('ru-RU')+' ед.';
+ if(Math.hypot(v.x,v.y)>0.00001&&best>0){navArrow.style.visibility='visible';navArrow.style.transform='rotate('+((Math.atan2(dy,dx)-Math.atan2(v.y,v.x))*180/Math.PI)+'deg)';}
+ }catch{navDist.textContent='Нет позиции';}
+}
+setInterval(updateNav,100);
 function renderSources(){
     const item=items.get(selectedItem);
 
@@ -661,6 +712,7 @@ function renderSources(){
 
     itemLabel(name,item);
     name.style.color=color(item);
+    if(!spawnData&&!spawnError)loadSpawns();
 
     const back=document.createElement('button');
     back.textContent='← К списку предметов';
@@ -707,7 +759,13 @@ function renderSources(){
             amount(c.min,c.max),
             '#e8d5ad'
         );
-
+        const go=document.createElement('button');
+        go.textContent='➤ Найти';
+        go.style.marginTop='4px';
+        go.disabled=!Array.isArray(spawnData?.[m.index])||spawnData[m.index].length<2;
+        go.title=go.disabled?'Координаты отсутствуют или загружаются':'Ближайшая точка спавна';
+        go.onclick=()=>selectNav(m);
+        row.firstElementChild.append(go);
         body.append(row);
     }
 }
@@ -1215,6 +1273,8 @@ window.addEventListener('keydown',e=>{
 
         indexPartGrades();
         ready=true;
+        navMob=mobs.get(navSaved.mob)||null;
+        if(navOn)showNav(true);
 
         console.log('[L2 Loot Helper v'+VERSION+']',{
             items:items.size,
