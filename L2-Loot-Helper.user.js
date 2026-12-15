@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.8
+// @version      0.9.9
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,7 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.8';
+const VERSION='0.9.9';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -356,7 +356,7 @@ for(const [k,[label,col]] of Object.entries(categories))checks.set(k,addCheck(la
 addCheck('Скрыть рейд-боссов','#e8d5ad',hideRaid,v=>hideRaid=v);
 for(const value of [true,false]){const b=document.createElement('button');b.textContent=value?'Выбрать все':'Снять все';b.onclick=()=>{for(const [k,c] of checks){filters[k]=value;c.checked=value;}selectedItem=null;saveFilters();render();};filterPanel.append(b);}
 filterBox.addEventListener('toggle',()=>{filtersOpen=filterBox.open;saveFilters();});
-body.before(filterBox);
+
 
 // =====================================
 // РАСЧЁТ ШАНСОВ И КОЛИЧЕСТВА
@@ -470,6 +470,20 @@ function makeRow(title,subtitle,chance,qty,col){
 // ДРОП И СПОЙЛ ТЕКУЩЕЙ ЦЕЛИ
 // =====================================
 
+const mobInfoBox=document.createElement('div');
+mobInfoBox.style.cssText='display:none;flex-shrink:0;max-height:30%;overflow:auto;padding:3px 0;border-bottom:1px solid #776344';
+name.after(mobInfoBox);
+function renderMobInfo(){
+ mobInfoBox.replaceChildren();
+ mobInfoBox.style.display='none';
+ if(!features.mobInfo||tab!=='target'||!mob)return;
+ const races={Humanoid:'Гуманоид',Undead:'Нежить',Demon:'Демон',Beast:'Зверь',Animal:'Животное',Dragon:'Дракон',Plant:'Растение',Insect:'Насекомое',Construct:'Конструкт',Spirit:'Дух'};
+ const line=document.createElement('div');
+ line.textContent=mob.r?(races[mob.r]||mob.r):'Раса неизвестна';
+ mobInfoBox.append(line);
+ const note=document.createElement('div');note.className='lhsmall';note.textContent='Агрессивность и резисты: данные не проверены';mobInfoBox.append(note);
+ mobInfoBox.style.display='block';
+}
 function renderTarget(){
     if(!mob){
         name.textContent=current
@@ -624,7 +638,7 @@ function renderSearch(){
 let spawnData=null, spawnPending=null, spawnError=false, navMob=null, navOn=false;
 let navSaved={};
 try{navSaved=JSON.parse(localStorage.getItem('lh09-compass')||'{}')||{};}catch{}
-let features={search:true,compass:true};
+let features={search:true,compass:true,mobInfo:true};
 try{const f=JSON.parse(localStorage.getItem('lh097-features')||'{}');for(const k of Object.keys(features))if(typeof f?.[k]==='boolean')features[k]=f[k];}catch{}
 navOn=navSaved.on===true&&features.compass;
 const navButton=document.createElement('button');
@@ -685,12 +699,14 @@ setInterval(updateNav,100);
 const settingsPanel=document.createElement('div');
 settingsPanel.style.cssText='display:none;flex-shrink:0;padding:6px;border:1px solid #776344;border-radius:3px;margin:4px 0;background:#33291e';
 const settingsInputs={};
-for(const [key,label] of [['search','Включить поиск предметов'],['compass','Включить компас']]){
+for(const [key,label] of [['search','Включить поиск предметов'],['compass','Включить компас'],['mobInfo','Информация о мобах']]){
  const line=document.createElement('label');line.style.cssText='display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer';
  const cb=document.createElement('input');cb.type='checkbox';cb.checked=features[key];settingsInputs[key]=cb;
  line.append(cb,document.createTextNode(label));settingsPanel.append(line);
  cb.onchange=()=>{features[key]=cb.checked;try{localStorage.setItem('lh097-features',JSON.stringify(features));}catch{}applyFeatures();render();};
 }
+settingsPanel.append(filterBox);
+settingsPanel.style.maxHeight='45%';settingsPanel.style.overflowY='auto';
 head.after(settingsPanel);
 q('#lhsettings').onclick=()=>{const open=settingsPanel.style.display==='none';settingsPanel.style.display=open?'block':'none';q('#lhsettings').classList.toggle('active',open);};
 function applyFeatures(){
@@ -778,6 +794,7 @@ function render(){
     if(closed)return;
 
     body.replaceChildren();
+    renderMobInfo();
 
     name.style.color='#ffcc66';
 
