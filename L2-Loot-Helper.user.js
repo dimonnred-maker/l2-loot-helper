@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.0
+// @version      0.9.1
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -261,7 +261,7 @@ p.innerHTML=`
 </style>
 
 <div id="lhhead">
-    <b>L2 Loot Helper v0.9.0</b>
+    <b>L2 Loot Helper v0.9.1</b>
     <div id="lhcontrols">
         <button id="lhclose" title="Закрыть">×</button>
     </div>
@@ -1175,7 +1175,7 @@ window.addEventListener('keydown',e=>{
 
         ready=true;
 
-        console.log('[L2 Loot Helper v0.9.0]',{
+        console.log('[L2 Loot Helper v0.9.1]',{
             items:items.size,
             mobs:mobs.size,
             drops:count
