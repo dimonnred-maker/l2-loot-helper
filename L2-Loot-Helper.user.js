@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.5
+// @version      0.9.6
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,7 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.5';
+const VERSION='0.9.6';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -661,12 +661,19 @@ const navBox=document.createElement('div');
 navBox.style.cssText='position:fixed;top:270px;right:20px;z-index:2147483647;background:#211c16;color:#e8d5ad;border:1px solid #a58b58;border-radius:5px;padding:6px;width:145px;min-width:125px;min-height:75px;font:11px Arial;resize:both;overflow:auto;box-sizing:border-box;display:none';
 navBox.innerHTML='<div style="display:flex;justify-content:space-between;cursor:move;touch-action:none;user-select:none"><b>Компас</b><button type="button" style="cursor:pointer;background:transparent;color:inherit;border:0">×</button></div><div style="display:flex;align-items:center;gap:6px"><div style="font-size:36px;line-height:42px;width:42px;text-align:center;color:#82e69b;flex-shrink:0">↑</div><div style="overflow-wrap:anywhere"><b style="color:#82e69b"></b><div></div></div></div><div style="color:#a99b80;overflow-wrap:anywhere"></div>';
 document.body.append(navBox);
+const navLauncher=document.createElement('button');
+navLauncher.textContent='➤';
+navLauncher.title='Открыть компас';
+navLauncher.style.cssText='position:fixed;right:5px;top:185px;z-index:2147483647;background:#33291e;color:#82e69b;border:1px solid #a58b58;border-radius:5px;padding:8px;font:bold 12px Arial;cursor:pointer;display:none';
+document.body.append(navLauncher);
+navLauncher.onclick=()=>showNav(true);
+for(const ev of ['pointerdown','pointerup','mousedown','mouseup','click','dblclick','wheel','contextmenu'])navLauncher.addEventListener(ev,e=>e.stopPropagation());
 const navHead=navBox.children[0],navArrow=navBox.children[1].children[0],navDist=navBox.children[1].children[1].children[0],navZone=navBox.children[1].children[1].children[1],navName=navBox.children[2];
 for(const k of ['left','top','width','height'])if(Number.isFinite(navSaved[k]))navBox.style[k]=navSaved[k]+'px';
 if(Number.isFinite(navSaved.left))navBox.style.right='auto';
 function saveNav(){try{const r=navBox.getBoundingClientRect();if(navOn&&r.width){navSaved.left=r.left;navSaved.top=r.top;navSaved.width=r.width;navSaved.height=r.height;}navSaved.on=navOn;navSaved.mob=navMob?.index??navSaved.mob;localStorage.setItem('lh09-compass',JSON.stringify(navSaved));}catch{}}
 function fitNav(){if(!navOn)return;const r=navBox.getBoundingClientRect();navBox.style.right='auto';navBox.style.left=Math.max(0,Math.min(innerWidth-r.width,r.left))+'px';navBox.style.top=Math.max(0,Math.min(innerHeight-r.height,r.top))+'px';}
-function showNav(v){if(!v)saveNav();navOn=v;navBox.style.display=v?'block':'none';navButton.classList.toggle('active',v);if(v){fitNav();loadSpawns();updateNav();}saveNav();}
+function showNav(v){if(!v)saveNav();navOn=v;navBox.style.display=v?'block':'none';navLauncher.style.display=v?'none':'block';navButton.classList.toggle('active',v);if(v){fitNav();loadSpawns();updateNav();}saveNav();}
 navButton.onclick=()=>showNav(!navOn);
 navHead.querySelector('button').onclick=()=>showNav(false);
 let navDrag=null;
@@ -1274,7 +1281,7 @@ window.addEventListener('keydown',e=>{
         indexPartGrades();
         ready=true;
         navMob=mobs.get(navSaved.mob)||null;
-        if(navOn)showNav(true);
+        showNav(navOn);
 
         console.log('[L2 Loot Helper v'+VERSION+']',{
             items:items.size,
