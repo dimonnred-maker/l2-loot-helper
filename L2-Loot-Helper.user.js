@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.6
+// @version      0.9.7
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,7 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.6';
+const VERSION='0.9.7';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -264,6 +264,7 @@ p.innerHTML=`
 <div id="lhhead">
     <b>L2 Loot Helper v${VERSION}</b>
     <div id="lhcontrols">
+        <button id="lhsettings" title="Настройки">⚙</button>
         <button id="lhclose" title="Закрыть">×</button>
     </div>
 </div>
@@ -653,7 +654,9 @@ function renderSearch(){
 let spawnData=null, spawnPending=null, spawnError=false, navMob=null, navOn=false;
 let navSaved={};
 try{navSaved=JSON.parse(localStorage.getItem('lh09-compass')||'{}')||{};}catch{}
-navOn=navSaved.on===true;
+let features={search:true,compass:true};
+try{const f=JSON.parse(localStorage.getItem('lh097-features')||'{}');for(const k of Object.keys(features))if(typeof f?.[k]==='boolean')features[k]=f[k];}catch{}
+navOn=navSaved.on===true&&features.compass;
 const navButton=document.createElement('button');
 navButton.textContent='Компас';
 q('[data-tab="search"]').after(navButton);
@@ -673,7 +676,7 @@ for(const k of ['left','top','width','height'])if(Number.isFinite(navSaved[k]))n
 if(Number.isFinite(navSaved.left))navBox.style.right='auto';
 function saveNav(){try{const r=navBox.getBoundingClientRect();if(navOn&&r.width){navSaved.left=r.left;navSaved.top=r.top;navSaved.width=r.width;navSaved.height=r.height;}navSaved.on=navOn;navSaved.mob=navMob?.index??navSaved.mob;localStorage.setItem('lh09-compass',JSON.stringify(navSaved));}catch{}}
 function fitNav(){if(!navOn)return;const r=navBox.getBoundingClientRect();navBox.style.right='auto';navBox.style.left=Math.max(0,Math.min(innerWidth-r.width,r.left))+'px';navBox.style.top=Math.max(0,Math.min(innerHeight-r.height,r.top))+'px';}
-function showNav(v){if(!v)saveNav();navOn=v;navBox.style.display=v?'block':'none';navLauncher.style.display=v?'none':'block';navButton.classList.toggle('active',v);if(v){fitNav();loadSpawns();updateNav();}saveNav();}
+function showNav(v){v=!!v&&features.compass;if(!v)saveNav();navOn=v;navBox.style.display=v?'block':'none';navLauncher.style.display=v||!features.compass?'none':'block';navButton.classList.toggle('active',v);if(v){fitNav();loadSpawns();updateNav();}saveNav();}
 navButton.onclick=()=>showNav(!navOn);
 navHead.querySelector('button').onclick=()=>showNav(false);
 let navDrag=null;
@@ -684,11 +687,12 @@ for(const ev of ['pointerdown','pointerup','pointermove','mousedown','mouseup','
 new ResizeObserver(()=>{if(navOn)saveNav();}).observe(navBox);
 window.addEventListener('resize',fitNav);
 function loadSpawns(){
+ if(!features.compass)return;
  if(spawnData||spawnPending)return;
  spawnError=false;
  spawnPending=request(BASE+'/data/spawns.json').then(raw=>{spawnData=JSON.parse(raw);}).catch(()=>{spawnError=true;}).finally(()=>{spawnPending=null;if(tab==='search'&&selectedItem!==null)render();updateNav();});
 }
-function selectNav(m){navMob=m;showNav(true);updateNav();saveNav();}
+function selectNav(m){if(!features.compass)return;navMob=m;showNav(true);updateNav();saveNav();}
 function updateNav(){
  if(!navOn)return;
  navName.textContent=navMob?.n||'Выбери моба в поиске лута';
@@ -708,6 +712,25 @@ function updateNav(){
  }catch{navDist.textContent='Нет позиции';}
 }
 setInterval(updateNav,100);
+const settingsPanel=document.createElement('div');
+settingsPanel.style.cssText='display:none;flex-shrink:0;padding:6px;border:1px solid #776344;border-radius:3px;margin:4px 0;background:#33291e';
+const settingsInputs={};
+for(const [key,label] of [['search','Включить поиск предметов'],['compass','Включить компас']]){
+ const line=document.createElement('label');line.style.cssText='display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer';
+ const cb=document.createElement('input');cb.type='checkbox';cb.checked=features[key];settingsInputs[key]=cb;
+ line.append(cb,document.createTextNode(label));settingsPanel.append(line);
+ cb.onchange=()=>{features[key]=cb.checked;try{localStorage.setItem('lh097-features',JSON.stringify(features));}catch{}applyFeatures();render();};
+}
+head.after(settingsPanel);
+q('#lhsettings').onclick=()=>{const open=settingsPanel.style.display==='none';settingsPanel.style.display=open?'block':'none';q('#lhsettings').classList.toggle('active',open);};
+function applyFeatures(){
+ q('[data-tab="search"]').style.display=features.search?'':'none';
+ navButton.style.display=features.compass?'':'none';
+ if(!features.search&&tab==='search'){tab='target';clearTimeout(searchTimer);p.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
+ if(!features.compass)showNav(false);
+ else if(!navOn)navLauncher.style.display='block';
+}
+applyFeatures();
 function renderSources(){
     const item=items.get(selectedItem);
 
@@ -719,7 +742,7 @@ function renderSources(){
 
     itemLabel(name,item);
     name.style.color=color(item);
-    if(!spawnData&&!spawnError)loadSpawns();
+    if(features.compass&&!spawnData&&!spawnError)loadSpawns();
 
     const back=document.createElement('button');
     back.textContent='← К списку предметов';
@@ -772,7 +795,7 @@ function renderSources(){
         go.disabled=!Array.isArray(spawnData?.[m.index])||spawnData[m.index].length<2;
         go.title=go.disabled?'Координаты отсутствуют или загружаются':'Ближайшая точка спавна';
         go.onclick=()=>selectNav(m);
-        row.firstElementChild.append(go);
+        if(features.compass)row.firstElementChild.append(go);
         body.append(row);
     }
 }
@@ -836,6 +859,7 @@ input.addEventListener('keyup',e=>
 
 p.querySelectorAll('[data-tab]').forEach(b=>{
     b.onclick=()=>{
+        if(b.dataset.tab==='search'&&!features.search)return;
         tab=b.dataset.tab;
 
         p.querySelectorAll('[data-tab]').forEach(x=>
