@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.9
+// @version      0.9.10
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,7 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.9';
+const VERSION='0.9.10';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -637,8 +637,51 @@ function renderSearch(){
 
 let spawnData=null, spawnPending=null, spawnError=false, navMob=null, navOn=false;
 let navSaved={};
+let navTimer=null,navNearest=null,navScan=0;
 try{navSaved=JSON.parse(localStorage.getItem('lh09-compass')||'{}')||{};}catch{}
-let features={search:true,compass:true,mobInfo:true};
+let features={search:true,compass:true,mobInfo:true,grades:true};
+const gradeMap=new Map(Object.entries({"necklace of devotion chain":"D","enchanted necklace chain":"D","tiger's eye earring stone":"D","elven earring beads":"D","elven ring piece":"D","elven necklace beads":"D","omen beast's eye earring gemstone":"D","mithril ring wire":"D","necklace of darkness gem":"D","moonstone earring wire":"C","aquastone ring wire":"C","aquastone necklace chain":"C","earring of protection gemstone":"C","ring of protection gemstone":"C","necklace of protection gemstone":"C","earring of binding gemstone":"C","ring of ages gemstone":"C","necklace of mermaid teardrop":"C","necklace of binding chain":"C","nassen's earring gemstone":"C","ring of sage gemstone":"B","sage's necklace chain":"B","leather boot lining":"D","bone helmet design":"D","dark stocking fabric":"D","crafted leather gloves lining":"D","scale mail fragment":"D","white tunic pattern":"D","scale gaiters fragment":"D","mithril banded mail material":"D","mithril banded gaiters material":"D","iron boots design":"D","brigandine temper":"D","manticore skin shirt texture":"D","manticore skin gaiters pattern":"D","mithril tunic fabric":"D","mithril stocking design":"D","rip gauntlets pattern":"D","kite shield fragment":"D","boots of power pattern":"D","mithril gloves design":"D","half plate temper":"D","plate gaiters part":"D","salamander skin mail texture":"D","sage's rag lining":"D","karmian stocking design":"C","chain helmet design":"C","square shield fragment":"D","assault boots part":"D","mithril boots design":"C","chain mail shirt material":"C","chain gaiters part":"C","mithril shirt fabric":"C","karmian tunic pattern":"C","ogre power gauntlets part":"D","eldarake temper":"C","metal plate helmet material":"C","plated leather fragment":"C","plated leather gaiters material":"C","dwarven chain mail shirt material":"C","dwarven chain gaiters material":"C","robe of seal fabric":"C","great helmet material":"C","knight's shield fragment":"C","pa'agrian hand design":"C","crimson boot fabric":"C","rind leather armor design":"C","rind leather gaiters material":"C","composite armor temper":"C","tower shield fragment":"C","demon's tunic fabric":"C","demon's stocking pattern":"C","mithril gauntlets design":"C","forgotten boots pattern":"C","shining circlet pattern":"C","theca leather armor pattern":"C","theca leather gaiters pattern":"C","full plate armor temper":"C","drake leather armor texture":"C","divine tunic fabric":"C","divine stocking pattern":"C","mithril helmet design":"C","cap of mana pattern":"C","paradia hood material":"C","hood of solar eclipse texture":"C","hood of summoning texture":"C","elemental hood material":"C","hood of grace texture":"C","phoenix hood material":"C","hood of aid material":"C","flame helm design":"C","helm of avadon design":"C","helmet of pledge pattern":"C","gauntlets of ghost pattern":"C","adamantite boots design":"C","saber blade":"D","assassin knife edge":"D","trident edge":"D","temptation of abyss piece":"D","spinebone sword blade":"D","mace of judgment head":"D","conjuror's staff head":"D","elven bow shaft":"D","dwarven trident edge":"D","two-handed sword edge":"D","spiked club head":"D","shilen knife edge":"D","gastraphetes shaft":"D","tome of blood page":"D","morning star head":"D","goat head staff head":"D","winged spear blade":"D","sword of revolution blade":"D","tarbar head":"D","skull breaker head":"D","heavy bone club head":"D","maingauche edge":"D","bich'hwa edge":"D","strengthened long bow shaft":"D","war pick head":"D","crucifix of blood piece":"D","eye of infinity stone":"D","cursed maingauche edge":"D","blue crystal skull part":"D","demon fangs part":"D","claymore blade":"D","bonebreaker head":"D","atuba hammer head":"D","ghost staff head":"D","staff of life shaft":"D","mithril dagger blade":"D","scallop jamadhr edge":"D","light crossbow shaft":"D","glaive edge":"D","vajra wand frame":"D","atuba mace head":"D","flamberge blade":"C","stormbringer blade":"C","big hammer head":"C","scythe edge":"C","battle axe head":"C","silver axe head":"C","skull graver head":"C","heavy doom hammer head":"C","crystal staff head":"C","stick of faith shaft":"C","heavy doom axe blade":"C","cursed dagger blade":"C","wolverine needle edge":"C","dark elven dagger edge":"C","chakram edge":"C","crystallized ice bow shaft":"C","orcish glaive blade":"C","body slasher blade":"C","shamshir blade":"C","katana blade":"C","bec de corbin blade":"C","spirit sword blade":"C","raid sword blade":"C","cursed staff head":"C","stiletto edge":"C","soulfire dirk blade":"C","crossbow shaft":"C","elven bow of nobility shaft":"C","tears of fairy drop":"C","horn of glory fragment":"C","caliburs edge":"C","delusional blade":"C","tsurugi blade":"C","homunkulus's sword blade":"C","poleaxe blade":"C","sword of limit blade":"C","sword of nightmare blade":"C","sword of whispering death blade":"C","war axe blade":"C","nirvana axe blade":"C","stick of eternity shaft":"C","paradia staff head":"C","inferno staff head":"C","pa'agrian hammer head":"C","sage's staff head":"C","club of nature head":"C","mace of the underworld head":"C","grace dagger edge":"C","dark screamer edge":"C","fisted blade piece":"C","akat longbow shaft":"C","heathen's book page":"C","hex doll fragment":"C","pa'agrian axe blade":"C","scorpion blade":"C","widowmaker head":"C","samurai longsword blade":"C","deadman's staff head":"C","ghoul's staff head":"C","demon's staff head":"C","crystal dagger blade":"C","great pata blade":"C","eminence bow shaft":"C","orcish poleaxe blade":"C","candle of wisdom model":"C","blessed branch splinter":"C","phoenix feather piece":"C","cerberus eye fragment":"C","claws of black dragon piece":"C","three eyed crow's feather piece":"C","ring of binding gemstone":"C","mithril scale gaiters material":"D","brigandine gaiters material":"D","elven mithril tunic pattern":"D","elven mithril stockings pattern":"D","brigandine helmet design":"D","manticore skin boot lining":"D","brigandine boots design":"D","elven mithril boots design":"D","manticore skin gloves lining":"D","brigandine gauntlets pattern":"D","elven mithril gloves design":"D","brigandine shield fragment":"D","plate helmet design":"D","salamander skin boot lining":"D","plate boots design":"D","sage's worn gloves lining":"D","plate shield fragment":"D","tempered mithril gaiters fragment":"C","chain hood pattern":"C","chain boots part":"C","karmian boots fabric":"C","plate leather boot lining":"C","dwarven chain boots part":"C","boots of seal pattern":"C","reinforced mithril gloves design":"C","chain gloves design":"C","karmian gloves fabric":"C","chain shield fragment":"C","plate leather gloves design":"C","dwarven chain shield fragment":"C","rind leather boot lining":"C","dwarven chain gloves design":"C","gloves of seal pattern":"C","rind leather gloves design":"C","demon's boots fabric":"C","demon's gloves fabric":"C","theca leather boots texture":"C","theca leather gloves texture":"C","composite boots part":"C","composite helmet design":"C","divine boots fabric":"C","full plate helmet design":"C","drake leather boots design":"C","full plate boots part":"C","drake leather gloves design":"C","full plate gauntlets part":"C","divine gloves pattern":"C","blessed gloves design":"C","full plate shield fragment":"C","elven long sword blade":"D","dwarven warhammer head":"C","yaksa mace head":"C","adamantite earring gemstone":"B","adamantite ring wire":"B","adamantite necklace chain":"B","earring of black ore piece":"B","ring of black ore gemstone":"B","necklace of black ore beads":"B","composite shield fragment":"C","zubei's breastplate part":"B","zubei's gaiter material":"B","implosion boots part":"B","boots of silence fabric":"B","guardian's boots fabric":"B","paradia boots pattern":"B","elemental boots lining":"B","boots of grace lining":"B","avadon breastplate part":"B","avadon gaiters material":"B","zubei's leather shirt fabric":"B","zubei's leather gaiter texture":"B","avadon leather armor lining":"B","tunic of zubei fabric":"B","stockings of zubei fabric":"B","avadon robe fabric":"B","avadon circlet pattern":"B","avadon gloves part":"B","chain gloves of silence design":"B","guardian's gloves design":"B","gloves of blessing pattern":"B","doom shield fragment":"B","blue wolf breastplate part":"B","boots of blessing design":"B","blue wolf gaiters material":"B","doom plate armor temper":"B","blue wolf leather armor texture":"B","leather armor of doom design":"B","blue wolf tunic fabric":"B","tunic of doom pattern":"B","blue wolf stockings pattern":"B","stockings of doom pattern":"B","blue wolf helmet design":"B","doom helmet pattern":"B","blue wolf boots design":"B","doom gloves part":"B","elemental gloves lining":"B","gloves of grace lining":"B","implosion gauntlet fabric":"B","paradia gloves pattern":"B","blue wolf gloves fabric":"B","zubei's boots design":"B","avadon boots design":"B","doom boots part":"B","zubei's gauntlets part":"B","zubei's shield fragment":"B","zubei's helmet design":"B","pata blade":"B","great sword blade":"B","heavy war axe head":"B","sprite's staff head":"B","keshanberk blade":"B","sword of valhalla blade":"B","kris edge":"B","hell knife edge":"B","arthro nail blade":"B","dark elven longbow shaft":"B","great axe head":"B","sword of damascus blade":"B","lance blade":"B","deadman's glory stone":"B","art of battle axe blade":"B","evil spirit head":"B","demon dagger edge":"B","bellion cestus edge":"B","bow of peril shaft":"B","knuckle duster edge":"C","avadon shield fragment":"B","sealed dark crystal leather armor pattern":"A","sealed tallum leather armor pattern":"A","sealed leather armor of nightmare fabric":"A","sealed majestic leather armor fabric":"A","sealed dark crystal leggings design":"A","sealed tallum tunic texture":"A","sealed dark crystal robe fabric":"A","sealed nightmare robe fabric":"A","sealed majestic robe fabric":"A","sealed tallum stockings fabric":"A","sealed dark crystal shield fragment":"A","sealed shield of nightmare fragment":"A","sealed dark crystal boots lining":"A","sealed tallum boots lining":"A","sealed boots of nightmare lining":"A","sealed majestic boots lining":"A","sealed dark crystal gloves design":"A","sealed tallum gloves design":"A","sealed gauntlets of nightmare design":"A","sealed majestic gauntlets design":"A","sealed dark crystal breastplate pattern":"A","sealed tallum plate armor pattern":"A","sealed armor of nightmare pattern":"A","sealed majestic plate armor pattern":"A","sealed dark crystal gaiters pattern":"A","sealed dark crystal helmet design":"A","sealed tallum helm design":"A","sealed helm of nightmare design":"A","sealed majestic circlet design":"A","dragon slayer edge":"A","berserker blade edge":"C","heavy sword edge":"D","meteor shower head":"A","elysian head":"A","soul bow stave":"A","carnage bow stave":"A","bloody orchid head":"A","soul separator head":"A","dragon grinder edge":"A","blood tornado edge":"A","tallum glaive edge":"A","halberd edge":"A","dasparion's staff edge":"A","branch of the mother tree head":"A","dark legion's edge blade":"A","sword of miracles edge":"A","elemental sword edge":"A","tallum blade edge":"A","sealed phoenix necklace beads":"A","sealed phoenix earring gemstone":"A","sealed phoenix ring gemstone":"A","sealed majestic necklace beads":"A","sealed majestic earring gemstone":"A","sealed majestic ring gemstone":"A","sealed tateossian earring part":"S","sealed tateossian ring gem":"S","sealed tateossian necklace chain":"S","sealed imperial crusader breastplate part":"S","sealed imperial crusader gaiters pattern":"S","sealed imperial crusader gauntlets design":"S","sealed imperial crusader boots design":"S","sealed imperial crusader shield part":"S","sealed imperial crusader helmet pattern":"S","sealed draconic leather armor part":"S","sealed draconic leather gloves fabric":"S","sealed draconic leather boots design":"S","sealed draconic leather helmet pattern":"S","sealed major arcana robe part":"S","sealed major arcana gloves fabric":"S","sealed major arcana boots design":"S","sealed major arcana circlet pattern":"S","forgotten blade edge":"S","basalt battlehammer head":"S","imperial staff head":"S","angel slayer blade":"S","dragon hunter axe blade":"S","saint spear blade":"S","demon splinter blade":"S","heavens divider edge":"S","arcana mace head":"S","draconic bow shaft":"S","steel sword blade":"D","titan sword blade":"D","pa'agrian sword blade":"C","guardian sword blade":"B","infernal master blade":"A","sword of magic fog blade":"D","mysterious sword blade":"C","ecliptic sword blade":"C","blade of the wizard's tear":"B","priest mace head":"D","axe of eclipse head":"C","spell breaker head":"B","bones head of kaim vanul":"B","spiritual eye piece":"A","flaming dragon skull piece":"A","titan hammer piece":"D","karik horn piece":"C","hammer piece of destroyer":"A","ice storm hammer head":"B","star buster head":"B","doom crusher head":"A","sirra's blade edge":"A","sword of ipos blade":"A","barakiel's axe piece":"A","behemoth's tuning fork piece":"A","naga storm piece":"A","tiphon's spear edge":"A","shyeed's bow shaft":"A","sobekk's hurricane edge":"A","themis' tongue piece":"A","cabrio's hand head":"A","daimon crystal fragment":"A"}));
+const gradeColors={D:'#5599FF',C:'#55DD55',B:'#FF5555',A:'#FFD700',S:'#C995FF'};
+let gradeDiscovery=null,gradeObserver=null,gradeFrame=0,gradeBadge=null;
+function gradeUpdate(){
+ gradeFrame=0;if(!gradeBadge)return;
+ for(const tip of document.querySelectorAll('.ndom-tooltip:not([hidden])')){
+ const texts=[...tip.querySelectorAll('.ndom-text')],title=texts[0];if(!title)continue;
+ const grade=gradeMap.get(title.textContent.replace(/\s*\([\d,.\s]+\)\s*$/,'').trim().toLowerCase()),color=gradeColors[grade];
+ const tr=tip.getBoundingClientRect();if(!color||!tr.width||!tr.height||getComputedStyle(tip).visibility==='hidden')continue;
+ const weight=texts.find(e=>/^(Вес|Weight)\s*:?$/i.test(e.textContent.trim()));
+ const ar=(weight||title).getBoundingClientRect();
+ let left=weight?Math.max(...texts.map(e=>e.getBoundingClientRect()).filter(r=>Math.abs(r.top-ar.top)<2).map(r=>r.right))+6:tr.right+3;
+ if(left+13>innerWidth)left=Math.max(0,tr.left-16);
+ if(gradeBadge.textContent!==grade)gradeBadge.textContent=grade;
+ for(const [k,v] of Object.entries({color,border:'1px solid '+color,left:left+'px',top:(ar.top+(ar.height-13)/2)+'px',display:'flex'}))if(gradeBadge.style[k]!==v)gradeBadge.style[k]=v;
+ return;
+ }gradeBadge.style.display='none';
+}
+function gradeSchedule(){if(gradeBadge&&!gradeFrame)gradeFrame=requestAnimationFrame(gradeUpdate);}
+function gradeToggle(on){
+ if(!on){gradeDiscovery?.disconnect();gradeDiscovery=null;gradeObserver?.disconnect();gradeObserver=null;cancelAnimationFrame(gradeFrame);gradeFrame=0;gradeBadge?.remove();gradeBadge=null;window.removeEventListener('resize',gradeSchedule);return;}
+ if(gradeBadge)return;
+ gradeBadge=document.createElement('div');gradeBadge.style.cssText='position:fixed;width:13px;height:13px;box-sizing:border-box;background:#080808;font:bold 10px Tahoma,sans-serif;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2147483647';document.body.append(gradeBadge);
+ const tips=new Set();
+ const refresh=()=>{
+  const next=new Set(document.querySelectorAll('.ndom-tooltip'));
+  if(next.size!==tips.size||[...next].some(t=>!tips.has(t))){
+   gradeObserver.disconnect();tips.clear();
+   for(const t of next){tips.add(t);gradeObserver.observe(t,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','style','class']});}
+  }
+  gradeSchedule();
+ };
+ gradeObserver=new MutationObserver(gradeSchedule);
+ gradeDiscovery=new MutationObserver(records=>{
+  const relevant=n=>n.nodeType===1&&(n.matches('.ndom-tooltip')||n.querySelector('.ndom-tooltip'));
+  if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(relevant)))refresh();
+ });
+ gradeDiscovery.observe(document.body,{subtree:true,childList:true});
+ window.addEventListener('resize',gradeSchedule);refresh();
+}
+
+
 try{const f=JSON.parse(localStorage.getItem('lh097-features')||'{}');for(const k of Object.keys(features))if(typeof f?.[k]==='boolean')features[k]=f[k];}catch{}
 navOn=navSaved.on===true&&features.compass;
 const navButton=document.createElement('button');
@@ -660,7 +703,7 @@ for(const k of ['left','top','width','height'])if(Number.isFinite(navSaved[k]))n
 if(Number.isFinite(navSaved.left))navBox.style.right='auto';
 function saveNav(){try{const r=navBox.getBoundingClientRect();if(navOn&&r.width){navSaved.left=r.left;navSaved.top=r.top;navSaved.width=r.width;navSaved.height=r.height;}navSaved.on=navOn;navSaved.mob=navMob?.index??navSaved.mob;localStorage.setItem('lh09-compass',JSON.stringify(navSaved));}catch{}}
 function fitNav(){if(!navOn)return;const r=navBox.getBoundingClientRect();navBox.style.right='auto';navBox.style.left=Math.max(0,Math.min(innerWidth-r.width,r.left))+'px';navBox.style.top=Math.max(0,Math.min(innerHeight-r.height,r.top))+'px';}
-function showNav(v){v=!!v&&features.compass;if(!v)saveNav();navOn=v;navBox.style.display=v?'block':'none';navLauncher.style.display=v||!features.compass?'none':'block';navButton.classList.toggle('active',v);if(v){fitNav();loadSpawns();updateNav();}saveNav();}
+function showNav(v){v=!!v&&features.compass;if(!v)saveNav();navOn=v;navBox.style.display=v?'block':'none';navLauncher.style.display=v||!features.compass?'none':'block';navButton.classList.toggle('active',v);if(v){fitNav();loadSpawns();updateNav();if(navTimer===null)navTimer=setInterval(()=>updateNav(false),100);}else{clearInterval(navTimer);navTimer=null;navNearest=null;}saveNav();}
 navButton.onclick=()=>showNav(!navOn);
 navHead.querySelector('button').onclick=()=>showNav(false);
 let navDrag=null;
@@ -676,30 +719,38 @@ function loadSpawns(){
  spawnError=false;
  spawnPending=request(BASE+'/data/spawns.json').then(raw=>{spawnData=JSON.parse(raw);}).catch(()=>{spawnError=true;}).finally(()=>{spawnPending=null;if(tab==='search'&&selectedItem!==null)render();updateNav();});
 }
-function selectNav(m){if(!features.compass)return;navMob=m;showNav(true);updateNav();saveNav();}
-function updateNav(){
+function selectNav(m){if(!features.compass)return;navMob=m;showNav(true);}
+function navText(el,value){if(el.textContent!==value)el.textContent=value;}
+function navStyle(el,key,value){if(el.style[key]!==value)el.style[key]=value;}
+function updateNav(force=true){
  if(!navOn)return;
- navName.textContent=navMob?.n||'Выбери моба в поиске лута';
- navZone.textContent=navMob?zone(navMob):'';
- navArrow.style.visibility='hidden';
- if(!navMob){navDist.textContent='Нет цели';return;}
- if(!spawnData){navDist.textContent=spawnError?'Ошибка базы':'Загрузка…';return;}
+ navText(navName,navMob?.n||'Выбери моба в поиске лута');
+ navText(navZone,navMob?zone(navMob):'');
+ function unavailable(msg){navNearest=null;navText(navDist,msg);navStyle(navArrow,'visibility','hidden');}
+ if(!navMob)return unavailable('Нет цели');
+ if(!spawnData)return unavailable(spawnError?'Ошибка базы':'Загрузка…');
  const points=spawnData[navMob.index];
- if(!Array.isArray(points)||points.length<2){navDist.textContent='Нет координат';return;}
+ if(!Array.isArray(points)||points.length<2)return unavailable('Нет координат');
  try{
  const h=unsafeWindow.l2wHud.deps.host,p=h.render.player.position,c=h.render.camera,v=c.getWorldDirection(c.position.clone());
- let best=Infinity,dx=0,dy=0;
- for(let i=0;i+1<points.length;i+=2){const x=points[i]*50-p.x,y=points[i+1]*50-p.y,d=Math.hypot(x,y);if(d<best){best=d;dx=x;dy=y;}}
- if(!Number.isFinite(best))throw Error('coordinates');
- navDist.textContent=Math.round(best).toLocaleString('ru-RU')+' ед.';
- if(Math.hypot(v.x,v.y)>0.00001&&best>0){navArrow.style.visibility='visible';navArrow.style.transform='rotate('+((Math.atan2(dy,dx)-Math.atan2(v.y,v.x))*180/Math.PI)+'deg)';}
- }catch{navDist.textContent='Нет позиции';}
+ const now=performance.now();
+ if(force||!navNearest||now-navScan>=1000){
+ let best=Infinity,nearest=null;
+ for(let i=0;i+1<points.length;i+=2){const x=points[i]*50,y=points[i+1]*50,d=Math.hypot(x-p.x,y-p.y);if(d<best){best=d;nearest=[x,y];}}
+ if(!nearest)throw Error('coordinates');
+ navNearest=nearest;navScan=now;
+ navText(navDist,Math.round(best).toLocaleString('ru-RU')+' ед.');
+ }
+ const dx=navNearest[0]-p.x,dy=navNearest[1]-p.y;
+ const visible=Math.hypot(v.x,v.y)>0.00001&&Math.hypot(dx,dy)>0;
+ navStyle(navArrow,'visibility',visible?'visible':'hidden');
+ if(visible)navStyle(navArrow,'transform','rotate('+((Math.atan2(dy,dx)-Math.atan2(v.y,v.x))*180/Math.PI)+'deg)');
+ }catch{unavailable('Нет позиции');}
 }
-setInterval(updateNav,100);
 const settingsPanel=document.createElement('div');
 settingsPanel.style.cssText='display:none;flex-shrink:0;padding:6px;border:1px solid #776344;border-radius:3px;margin:4px 0;background:#33291e';
 const settingsInputs={};
-for(const [key,label] of [['search','Включить поиск предметов'],['compass','Включить компас'],['mobInfo','Информация о мобах']]){
+for(const [key,label] of [['search','Включить поиск предметов'],['compass','Включить компас'],['mobInfo','Информация о мобах'],['grades','Отображение грейда частей']]){
  const line=document.createElement('label');line.style.cssText='display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer';
  const cb=document.createElement('input');cb.type='checkbox';cb.checked=features[key];settingsInputs[key]=cb;
  line.append(cb,document.createTextNode(label));settingsPanel.append(line);
@@ -710,6 +761,7 @@ settingsPanel.style.maxHeight='45%';settingsPanel.style.overflowY='auto';
 head.after(settingsPanel);
 q('#lhsettings').onclick=()=>{const open=settingsPanel.style.display==='none';settingsPanel.style.display=open?'block':'none';q('#lhsettings').classList.toggle('active',open);};
 function applyFeatures(){
+ gradeToggle(features.grades);
  q('[data-tab="search"]').style.display=features.search?'':'none';
  navButton.style.display=features.compass?'':'none';
  if(!features.search&&tab==='search'){tab='target';clearTimeout(searchTimer);p.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
