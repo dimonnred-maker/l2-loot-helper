@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.13
+// @version      0.9.14
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -9,6 +9,7 @@
 // @grant        unsafeWindow
 // @connect      www.l2-hub.com
 // @connect      l2-hub.com
+// @connect      raw.githubusercontent.com
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
@@ -20,7 +21,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.13';
+const VERSION='0.9.14';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -1258,6 +1259,33 @@ q('#lhclose').onclick=()=>setHidden(true);
 launcher.onclick=()=>setHidden(false);
 // Always start minimized, after restoring the saved window geometry.
 setHidden(true);
+
+// Check the official release once per game launch; installation is handled by Tampermonkey.
+function checkRelease(){
+    const url='https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js';
+    request(url+'?check='+Date.now()).then(raw=>{
+        const header=raw.match(/^\/\/ ==UserScript==[\s\S]*?^\/\/ ==\/UserScript==/m);
+        const remote=header?.[0].match(/^\/\/\s*@version\s+(\d+(?:\.\d+)*)\s*$/m)?.[1];
+        if(!remote)return;
+        const a=remote.split('.').map(Number),b=VERSION.split('.').map(Number);
+        let newer=false;
+        for(let i=0;i<Math.max(a.length,b.length);i++){
+            const diff=(a[i]||0)-(b[i]||0);
+            if(diff){newer=diff>0;break;}
+        }
+        if(!newer)return;
+        const notice=document.createElement('div');
+        notice.style.cssText='position:fixed;right:5px;top:195px;z-index:2147483647;background:#33291e;color:#e8d5ad;border:1px solid #a58b58;border-radius:5px;padding:8px;font:12px Arial;max-width:230px';
+        const link=document.createElement('a');
+        link.href=url+'?install='+Date.now();link.target='_blank';link.rel='noopener noreferrer';
+        link.style.color='#e8d5ad';link.textContent='L2 Loot Helper '+remote+' — обновить';
+        const close=document.createElement('button');close.type='button';close.textContent='×';close.style.marginLeft='8px';close.onclick=()=>notice.remove();
+        notice.append(link,close);
+        for(const event of ['pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])notice.addEventListener(event,e=>e.stopPropagation());
+        document.body.append(notice);
+    }).catch(()=>{});
+}
+checkRelease();
 window.addEventListener('keydown',e=>{
     if(e.altKey&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyL'){
         e.preventDefault();
