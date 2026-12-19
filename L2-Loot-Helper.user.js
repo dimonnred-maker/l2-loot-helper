@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         L2 Loot Helper
 // @namespace    l2-loot-helper
-// @version      0.9.12
+// @version      0.9.13
 // @updateURL    https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/dimonnred-maker/l2-loot-helper/main/L2-Loot-Helper.user.js
 // @match        https://l2w.io/play/*
@@ -20,7 +20,7 @@
 // НАСТРОЙКИ РЕЙТОВ
 // =====================================
 
-const VERSION='0.9.12';
+const VERSION='0.9.13';
 const BASE='https://www.l2-hub.com';
 
 const RATES={
@@ -686,7 +686,7 @@ function gradeToggle(on){
 
 
 try{const f=JSON.parse(localStorage.getItem('lh097-features')||'{}');for(const k of Object.keys(features))if(typeof f?.[k]==='boolean')features[k]=f[k];}catch{}
-navOn=navSaved.on===true&&features.compass;
+navOn=false;
 const navButton=document.createElement('button');
 navButton.textContent='Компас';
 q('[data-tab="search"]').after(navButton);
@@ -1256,6 +1256,8 @@ function setHidden(value){
 q('#lhclose').title='Скрыть (Alt+Shift+L)';
 q('#lhclose').onclick=()=>setHidden(true);
 launcher.onclick=()=>setHidden(false);
+// Always start minimized, after restoring the saved window geometry.
+setHidden(true);
 window.addEventListener('keydown',e=>{
     if(e.altKey&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyL'){
         e.preventDefault();
